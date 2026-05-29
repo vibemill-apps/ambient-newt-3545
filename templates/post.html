@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title }} - Social Watchlist{% endblock %}
+{% block content %}
+<div class="post">
+    <h2>{{ post.title }}</h2>
+    <div class="meta">
+        <span>by {{ post.author.username }}</span> |
+        <span class="status-tag status-{{ post.status }}">{{ post.status.replace('_', ' ') }}</span> |
+        <span>{{ post.media_type }}</span> |
+        <span class="vote-count">{{ post.vote_count() }} votes</span> |
+        <span>{{ post.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+    </div>
+    {% if post.description %}
+        <p>{{ post.description }}</p>
+    {% endif %}
+    <div style="margin-top: 15px;">
+        {% if current_user.is_authenticated %}
+            <form action="{{ url_for('toggle_vote', post_id=post.id) }}" method="post" style="display: inline;">
+                <button type="submit" class="btn">
+                    {% if current_user in [v.voter for v in post.votes] %}Unvote{% else %}Upvote{% endif %}
+                </button>
+            </form>
+            {% if post.status != 'finished' %}
+                <form action="{{ url_for('mark_finished', post_id=post.id) }}" method="post" style="display: inline;">
+                    <button type="submit" class="btn btn-success">Mark as Finished</button>
+                </form>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<h3>Comments</h3>
+{% if current_user.is_authenticated %}
+    <form action="{{ url_for('add_comment', post_id=post.id) }}" method="post">
+        <textarea name="content" rows="3" placeholder="Add a comment..." required></textarea>
+        <button type="submit" class="btn">Comment</button>
+    </form>
+{% else %}
+    <p><a href="{{ url_for('login') }}">Log in</a> to comment.</p>
+{% endif %}
+
+{% for comment in comments recursive %}
+<div class="comment" style="margin-left: {{ loop.depth0 * 20 }}px;">
+    <div class="meta">{{ comment.author.username }} - {{ comment.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+    <p>{{ comment.content }}</p>
+    {% if current_user.is_authenticated %}
+        <button class="btn" onclick="showReplyForm({{ comment.id }})">Reply</button>
+        <div id="reply-form-{{ comment.id }}" style="display: none;" class="reply-form">
+            <form action="{{ url_for('add_comment', post_id=post.id) }}" method="post">
+                <input type="hidden" name="parent_id" value="{{ comment.id }}">
+                <textarea name="content" rows="2" placeholder="Your reply..." required></textarea>
+                <button type="submit" class="btn">Reply</button>
+            </form>
+        </div>
+    {% endif %}
+    {% if comment.replies.count() > 0 %}
+        {{ loop(comment.replies.all()) }}
+    {% endif %}
+</div>
+{% else %}
+<p>No comments yet.</p>
+{% endfor %}
+
+<script>
+function showReplyForm(commentId) {
+    var form = document.getElementById('reply-form-' + commentId);
+    if (form.style.display === 'none') {
+        form.style.display = 'block';
+    } else {
+        form.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}
